@@ -4,7 +4,35 @@ import plotly.graph_objects as go
 import matplotlib.pyplot as plt
 import logging
 
+from src.geometry import default_detector
+
 logger = logging.getLogger(__name__)
+
+
+def _plane_numbers(expected_channels, projection, count, detector=None):
+    """Plane numbers of one projection, top to bottom."""
+    detector = detector or default_detector()
+    numbers = detector.plane_numbers(projection, 'top_down')
+    if len(numbers) != count:
+        raise ValueError(
+            f'{count} {projection} planes were passed, but the detector '
+            f'describes {len(numbers)}')
+    return numbers
+
+
+def _panel_labels(numbers, widths):
+    """'Row 1 (Top, 50 ch)', 'Row 3 (48 ch)', ... built from the layout."""
+    labels = []
+    for position, (number, width) in enumerate(zip(numbers, widths)):
+        if position == 0:
+            where = 'Top, '
+        elif position == len(numbers) - 1:
+            where = 'Bottom, '
+        else:
+            where = ''
+        labels.append(f'Row {number} ({where}{width} ch)')
+    return labels
+
 
 def plot_academic_histograms(X_layers, Y_layers, event_time, output_dir, 
                             expected_channels=None, dpi=300):
@@ -12,19 +40,21 @@ def plot_academic_histograms(X_layers, Y_layers, event_time, output_dir,
     os.makedirs(output_dir, exist_ok=True)
     
     if expected_channels is None:
-        expected_channels = {
-            'row_1': len(X_layers[3]), 'row_3': len(X_layers[2]),
-            'row_5': len(X_layers[1]), 'row_7': len(X_layers[0]),
-            'row_2': len(Y_layers[3]), 'row_4': len(Y_layers[2]),
-            'row_6': len(Y_layers[1]), 'row_8': len(Y_layers[0]),
-        }
+        detector = default_detector()
+        expected_channels = {}
+        for projection, layers in (('X', X_layers), ('Y', Y_layers)):
+            # layers arrive bottom to top
+            for number, layer in zip(detector.plane_numbers(projection, 'bottom_up'), layers):
+                expected_channels[f'row_{number}'] = len(layer)
     
     # === X projection ===
-    fig, axs = plt.subplots(4, 1, figsize=(10, 8), sharex=False)
-    layer_names_x = ['Row 1 (Top, 50 ch)', 'Row 3 (48 ch)', 'Row 5 (48 ch)', 'Row 7 (Bottom, 48 ch)']
-    x_order = [3, 2, 1, 0]  # plane 1 on top, plane 7 at the bottom
-    x_expected = [expected_channels['row_1'], expected_channels['row_3'],
-                  expected_channels['row_5'], expected_channels['row_7']]
+    n_x = len(X_layers)
+    fig, axs = plt.subplots(n_x, 1, figsize=(10, 2 * n_x), sharex=False)
+    # X_layers arrive bottom to top; plot them top to bottom.
+    x_order = list(range(n_x - 1, -1, -1))
+    x_numbers = _plane_numbers(expected_channels, 'X', n_x)
+    x_expected = [expected_channels[f'row_{n}'] for n in x_numbers]
+    layer_names_x = _panel_labels(x_numbers, x_expected)
     
     for plot_i, data_i in enumerate(x_order):
         data = X_layers[data_i]
@@ -43,11 +73,12 @@ def plot_academic_histograms(X_layers, Y_layers, event_time, output_dir,
     plt.close()
     
     # === Y projection ===
-    fig, axs = plt.subplots(4, 1, figsize=(10, 8), sharex=False)
-    layer_names_y = ['Row 2 (Top, 69 ch)', 'Row 4 (72 ch)', 'Row 6 (72 ch)', 'Row 8 (Bottom, 72 ch)']
-    y_order = [3, 2, 1, 0]
-    y_expected = [expected_channels['row_2'], expected_channels['row_4'],
-                  expected_channels['row_6'], expected_channels['row_8']]
+    n_y = len(Y_layers)
+    fig, axs = plt.subplots(n_y, 1, figsize=(10, 2 * n_y), sharex=False)
+    y_order = list(range(n_y - 1, -1, -1))
+    y_numbers = _plane_numbers(expected_channels, 'Y', n_y)
+    y_expected = [expected_channels[f'row_{n}'] for n in y_numbers]
+    layer_names_y = _panel_labels(y_numbers, y_expected)
     
     for plot_i, data_i in enumerate(y_order):
         data = Y_layers[data_i]

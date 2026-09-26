@@ -14,7 +14,8 @@ Run:
 import os
 import argparse
 
-MAT_SHORT = {'lead': 'Pb', 'iron': 'Fe', 'air': 'air'}
+MAT_SHORT = {'lead': 'Pb', 'iron': 'Fe', 'air': 'air',
+             'neutron_counters': 'n-counters'}
 ROW_PROJ = ['X', 'Y', 'X', 'Y', 'X', 'Y', 'X', 'Y']
 
 
@@ -45,9 +46,8 @@ def main():
     ap.add_argument('--out', default='output/paper_plots')
     args = ap.parse_args()
 
-    import yaml
-    with open(args.config, 'r', encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     heights = cfg['geometry']['heights']
     expected = cfg['geometry']['expected_channels']
     cw = cfg['geometry']['channel_width']
@@ -63,6 +63,26 @@ def main():
               f"{n_ch*cw/1000:>8.2f} {mat:>30} {sx0:>8.1f} {sli:>9.2f}")
 
     # --- LaTeX ---
+    # The material constants are printed in the caption straight from the
+    # detector description, so the table and the constants behind it can never
+    # drift apart.
+    mats = cfg['absorber']['materials']
+    def _q(v):
+        """A length as (number, unit): metres for the air, millimetres else."""
+        if v >= 1e4:
+            return f"{v/1000:.0f}", "m"
+        return f"{v:.2f}".rstrip('0').rstrip('.'), "mm"
+
+    def _pair(name):
+        m = mats[name]
+        x0, unit_x = _q(m['X0_mm'])
+        lam, unit_l = _q(m['lambda_I_mm'])
+        return (r"$X_0 = " + x0 + r"$~" + unit_x
+                + r" and $\lambda_I = " + lam + r"$~" + unit_l
+                + " for " + name)
+
+    const = _pair('lead') + ", " + _pair('iron') + ", and " + _pair('air')
+
     block = 'gamma'
     lines = [
         r"\begin{table}[t]",
@@ -72,11 +92,19 @@ def main():
         r"summed from the top of the stack; the channel pitch is 120~mm throughout. "
         r"The gamma block (planes 1--2) is separated from the hadron block "
         r"(planes 3--8) by the 220~mm lead target, a 2.2~m air gap, a 130~mm "
-        r"lead hadron converter, and the first 100~mm iron layer.}",
+        r"lead hadron converter, and the first 100~mm iron layer. The 60~mm of "
+        r"neutron counters between planes 4 and 5 belong to the complex rather "
+        r"than to the calorimeter; they are listed because they occupy the space, "
+        r"and are taken to add no depth. "
+        r"The depths are computed with the tabulated values of "
+        + const + r"~\cite{PDG}, $\lambda_I$ being the nuclear interaction "
+        r"length in every case. In the column heading $\Sigma X/X_0$ the symbol "
+        r"$X$ is a thickness of material, not the transverse coordinate of the "
+        r"X~projection.}",
         r"\label{tab:geometry}",
         r"\begin{tabular}{ccccccc}",
         r"\toprule",
-        r"Plane & Proj. & $z$ (mm) & $N_\mathrm{ch}$ & Absorber above (mm) & "
+        r"Plane & Proj. & $z$ (mm) & $N_\mathrm{ch}$ & Material above (mm) & "
         r"$\Sigma X/X_0$ & $\Sigma\lambda_I$ \\",
         r"\midrule",
     ]

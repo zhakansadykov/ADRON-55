@@ -28,12 +28,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.data_loader import iter_all_events, CAMERA_TO_ROW, X_ROWS, Y_ROWS
 
-ROW_PROJ = {1: 'X', 2: 'Y', 3: 'X', 4: 'Y', 5: 'X', 6: 'Y', 7: 'X', 8: 'Y'}
+from src.geometry import default_detector
+
+_DETECTOR = default_detector()
+ROW_PROJ = {p.number: p.projection for p in _DETECTOR.planes}
+ROW_NUMBERS = [p.number for p in _DETECTOR.planes]
 
 
 def accumulate(arrays, acc, threshold):
     """Update the accumulator with one event. Returns (n_active_x, n_active_y)."""
-    row_active = {r: False for r in range(1, 9)}
+    row_active = {r: False for r in ROW_NUMBERS}
     row_sig = defaultdict(float)
     row_nhits = defaultdict(int)
 
@@ -49,13 +53,13 @@ def accumulate(arrays, acc, threshold):
         if nh > 0:
             row_active[r] = True
 
-    for r in range(1, 9):
+    for r in ROW_NUMBERS:
         if row_active[r]:
             acc['occ'][r] += 1
         acc['sig'][r] += row_sig[r]
         acc['nhits'][r] += row_nhits[r]
 
-    n_active = {r for r in range(1, 9) if row_active[r]}
+    n_active = {r for r in ROW_NUMBERS if row_active[r]}
     return len(n_active & X_ROWS), len(n_active & Y_ROWS)
 
 
@@ -69,9 +73,8 @@ def main():
                     help="hit threshold (defaults to filters.hit_threshold from the config)")
     args = ap.parse_args()
 
-    import yaml
-    with open(args.config, 'r', encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     data_cfg = cfg['data']
     thr = args.hit_threshold if args.hit_threshold is not None \
         else cfg.get('filters', {}).get('hit_threshold', 5)
@@ -99,7 +102,7 @@ def main():
     print(f"\nHit threshold: {thr} | events examined: {n}\n")
     print(f"{'Row':>4} {'Proj':>5} {'Occupancy':>11} {'mean_signal':>13} {'mean_nhits':>12}")
     print("-" * 48)
-    for r in range(1, 9):
+    for r in ROW_NUMBERS:
         occ = acc['occ'][r] / n
         msig = acc['sig'][r] / n
         mnh = acc['nhits'][r] / n

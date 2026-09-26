@@ -57,9 +57,8 @@ def main():
     ap.add_argument('--out', default='output/paper_plots')
     args = ap.parse_args()
 
-    import yaml
-    with open(args.config, 'r', encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     exclude_set = set(cfg.get('data', {}).get('exclude_files', []) or [])
     dataset_years = set(int(y) for y in (cfg.get('data', {}).get('years') or []))
 

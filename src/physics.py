@@ -1,5 +1,7 @@
 import logging
 import numpy as np
+
+from src.geometry import default_detector
 from astropy.coordinates import AltAz, EarthLocation, SkyCoord
 from astropy.time import Time
 import astropy.units as u
@@ -68,21 +70,27 @@ def get_cumulative_rad_length(cfg: dict) -> dict:
     """
     Cumulative radiation length (X/X0) above each plane, used to weight the fit
     by the accumulated multiple scattering.
-    Returns {layer_idx (0-7): cumulative X/X0}.
+    Returns {layer_idx: cumulative X/X0}, one entry per plane of the detector.
 
     before_row_N in the configuration is either a single layer
     {material, thickness_mm} or a list of them (for example
     Pb 220 + air 2200 + Pb 130 + Fe 100 above plane 3).
+
+    The number of planes comes from the detector description rather than being
+    fixed at eight, so a differently sized stack needs no change here.
     """
     abs_cfg = cfg.get('absorber', {})
     materials = abs_cfg.get('materials', {})
     layers = abs_cfg.get('layers', {})
-    
+
+    detector = cfg.get('detector') or default_detector()
+    n_planes = len(cfg.get('geometry', {}).get('heights') or detector.heights)
+
     cum_x0 = 0.0
     row_rad_lengths = {}
-    
-    # Top to bottom: plane 1 (idx 0) to plane 8 (idx 7)
-    for i in range(1, 9):
+
+    # Top to bottom: plane 1 (idx 0) down to the deepest plane
+    for i in range(1, n_planes + 1):
         entry = layers.get(f"before_row_{i}")
         entry_layers = entry if isinstance(entry, list) else ([entry] if entry else [])
         for layer in entry_layers:

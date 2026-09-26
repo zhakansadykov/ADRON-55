@@ -179,9 +179,8 @@ def save_latex(stages, out_dir):
 def resolve_catalog(args):
     if args.catalog:
         return args.catalog
-    import yaml
-    with open(args.config, 'r', encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     d = cfg['data']
     return os.path.join(d['processed_dir'], d['catalog_file'])
 

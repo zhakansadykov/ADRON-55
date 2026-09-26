@@ -33,11 +33,14 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src import data_loader, preprocessing
+from src.geometry import default_detector
+
+_DETECTOR = default_detector()
 from analysis.plot_style import apply_style, COLORS, save_figure
 apply_style()
 
-X_IDX = [6, 4, 2, 0]   # X_layers -> layer_idx (row7,5,3,1)
-Y_IDX = [7, 5, 3, 1]   # Y_layers -> layer_idx (row8,6,4,2)
+X_IDX = _DETECTOR.plane_indices('X', 'bottom_up')   # order of X_layers -> layer_idx
+Y_IDX = _DETECTOR.plane_indices('Y', 'bottom_up')
 GAMMA_IDX = {0, 1}     # planes 1 and 2
 ROW_PROJ = {0: 'X', 1: 'Y', 2: 'X', 3: 'Y', 4: 'X', 5: 'Y', 6: 'X', 7: 'Y'}
 
@@ -101,9 +104,8 @@ def main():
                          "instead of scanning the raw files")
     args = ap.parse_args()
 
-    import yaml
-    with open(args.config, 'r', encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     data_cfg = cfg['data']
     expected = cfg['geometry'].get('expected_channels', {})
     cw = cfg['geometry']['channel_width']

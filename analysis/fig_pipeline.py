@@ -61,8 +61,11 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
 
-    fig, ax = plt.subplots(figsize=(7.6, 9.6))
-    ax.set_xlim(0, 100)
+    # The canvas grew on the left by 19 of the 100 original units, so the
+    # figure grows with it and every box keeps the physical size, and the
+    # text the relative size, that the layout was tuned for.
+    fig, ax = plt.subplots(figsize=(7.6 * 122 / 100, 9.6))
+    ax.set_xlim(-22, 100)   # room on the left for the two data-product boxes
     ax.set_ylim(0, 100)
     ax.axis('off')
     ax.grid(False)
@@ -125,20 +128,17 @@ def main():
           ec=SIDE, lw=1.6, rad=0.22)
     arrow(ax, (LX - LW / 2, LY + LH * 0.28), (XC + W / 2, 31.4),
           ec=SIDE, lw=1.6, ls=(0, (4, 3)), rad=0.22)
-    ax.text(LX, LY - LH / 2 - 1.8, "residuals ↑ · updated offsets ↓",
-            ha='center', va='top', fontsize=7.6, color=GREY)
-
-    # --- data tags on the left ---
-    ax.annotate("HDF5 event catalogue\n(all events + status flags)",
-                xy=(XC - W / 2, 63.2), xytext=(1.0, 63.2),
-                ha='left', va='center', fontsize=7.8, color=GREY,
-                fontstyle='italic',
-                arrowprops=dict(arrowstyle='-', color=GREY, lw=0.9))
-    ax.annotate("reco.csv\n(per-track observables)",
-                xy=(XC - W / 2, 20.8), xytext=(1.0, 20.8),
-                ha='left', va='center', fontsize=7.8, color=GREY,
-                fontstyle='italic',
-                arrowprops=dict(arrowstyle='-', color=GREY, lw=0.9))
+    # --- the two data products, as boxes rather than floating labels ---
+    # Reviewer 3 asked that nothing be left annotated beside the diagram; the
+    # written artefacts of the chain are drawn as boxes of their own, in a
+    # lighter style so that they read as outputs and not as processing stages.
+    DX, DW, DH = -10.0, 22.0, 8.6
+    for y, title, sub_ in ((63.2, "HDF5 event catalogue", "all events\n+ status flags"),
+                           (20.8, "reco.csv", "per-track\nobservables")):
+        add_box(ax, DX, y, DW, DH, title, sub_, ec=GREY, fc='white',
+                lw=1.0, tfs=7.8, sfs=7.4)
+        arrow(ax, (XC - W / 2, y), (DX + DW / 2, y),
+              ec=GREY, lw=1.0, style='-|>', ms=10)
 
     fig.tight_layout()
     base = os.path.join(args.out, 'fig_pipeline')

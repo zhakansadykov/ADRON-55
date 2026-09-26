@@ -1,5 +1,8 @@
 import numpy as np
 import logging
+
+from src.geometry import Detector, default_detector
+
 logger = logging.getLogger(__name__)
 
 
@@ -38,48 +41,53 @@ def combine_overlap(cameras_data, expected_len):
     return total
 
 
-def unify_layers(arrays_dict, expected_channels):
-    """
-    Assemble the raw sections into the X and Y planes (index-aligned overlap).
+def unify_layers(arrays_dict, expected_channels, detector: Detector = None):
+    """Assemble the raw sections into the X and Y planes (index-aligned overlap).
 
     The parallel sections of a plane sit at different depths but cover the same
     transverse positions (see the detector channel map). Assembly is therefore a
     sum of the sections aligned by array index, WITHOUT reversal and WITHOUT
     truncation to the shortest one. Absent sections contribute zeros.
 
-    expected_channels: plane widths (row_1..row_8): 50/69/48/72/48/72/48/72.
-    """
-    all_camera_keys = [
-        'left_g', 'right_g', 'front_g', 'back_g',
-        'left_1', 'middle_1', 'right_1', 'front_1', 'back_1',
-        'left_2', 'middle_2', 'right_2', 'front_2', 'back_2',
-        'left_3', 'middle_3', 'right_3', 'front_3', 'back_3',
-    ]
-    prepared = {}
-    for k in all_camera_keys:
-        if k in arrays_dict:
-            prepared[k] = prepare_array(arrays_dict[k], 72)
-        else:
-            prepared[k] = np.zeros(0, dtype=np.float64)
-            logger.debug(f"Section '{k}' absent from the event; filled with zeros.")
+    Which sections make up which plane, and which projection each plane
+    measures, comes from the detector description rather than from this
+    function, so that another instrument needs a new description and no code.
 
-    # Sections of each plane, aligned by index. Suffixes: _g = planes 1-2,
-    # _1 = planes 3-4, _2 = planes 5-6, _3 = planes 7-8.
-    row_1 = combine_overlap([prepared['left_g'],  prepared['right_g']],                         expected_channels['row_1'])
-    row_2 = combine_overlap([prepared['front_g'], prepared['back_g']],                          expected_channels['row_2'])
-    row_3 = combine_overlap([prepared['right_1'], prepared['middle_1'], prepared['left_1']],    expected_channels['row_3'])
-    row_4 = combine_overlap([prepared['front_1'], prepared['back_1']],                          expected_channels['row_4'])
-    row_5 = combine_overlap([prepared['right_2'], prepared['middle_2'], prepared['left_2']],    expected_channels['row_5'])
-    row_6 = combine_overlap([prepared['front_2'], prepared['back_2']],                          expected_channels['row_6'])
-    row_7 = combine_overlap([prepared['right_3'], prepared['middle_3'], prepared['left_3']],    expected_channels['row_7'])
-    row_8 = combine_overlap([prepared['front_3'], prepared['back_3']],                          expected_channels['row_8'])
+    Args:
+        arrays_dict: the raw sections of one event, keyed by section name.
+        expected_channels: ``{'row_N': channels}``, the nominal width of each
+            assembled plane. Kept as an explicit argument because the alignment
+            studies vary it independently of the detector description.
+        detector: the instrument. Defaults to ADRON-55.
+
+    Returns:
+        ``(X_layers, X_idx, Y_layers, Y_idx)`` - the planes of each projection
+        ordered BOTTOM TO TOP, with their 0-based plane indices.
+    """
+    detector = detector or default_detector()
+
+    prepared = {}
+    for name in detector.section_order:
+        if name in arrays_dict:
+            prepared[name] = prepare_array(arrays_dict[name], detector.max_channels)
+        else:
+            prepared[name] = np.zeros(0, dtype=np.float64)
+            logger.debug(f"Section '{name}' absent from the event; filled with zeros.")
+
+    assembled = {
+        plane.number: combine_overlap(
+            [prepared[name] for name in plane.sections],
+            expected_channels[f'row_{plane.number}'],
+        )
+        for plane in detector.planes
+    }
 
     # Planes for the track finder, ordered BOTTOM TO TOP, with their
-    # plane indices (0 = top .. 7 = bottom)
-    X_layers = [row_7, row_5, row_3, row_1]
-    X_idx = [6, 4, 2, 0]
-    Y_layers = [row_8, row_6, row_4, row_2]
-    Y_idx = [7, 5, 3, 1]
+    # plane indices (0 = top .. n-1 = bottom)
+    X_idx = detector.plane_indices('X', 'bottom_up')
+    Y_idx = detector.plane_indices('Y', 'bottom_up')
+    X_layers = [assembled[i + 1] for i in X_idx]
+    Y_layers = [assembled[i + 1] for i in Y_idx]
     return X_layers, X_idx, Y_layers, Y_idx
 
 def channel_to_mm(centroid: float, layer_idx: int, cfg: dict) -> float:

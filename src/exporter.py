@@ -1,4 +1,6 @@
 import os
+
+from src.geometry import default_detector
 import json
 import csv
 import logging
@@ -40,8 +42,9 @@ def export_processed_to_txt(X_layers, Y_layers, event_time: str, out_path: str, 
     """Write the assembled planes to a text file."""
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     heights = cfg['geometry']['heights']
-    x_rows = [7, 5, 3, 1] # bottom to top
-    y_rows = [8, 6, 4, 2]
+    detector = cfg.get('detector') or default_detector()
+    x_rows = detector.plane_numbers('X', 'bottom_up')
+    y_rows = detector.plane_numbers('Y', 'bottom_up')
     
     with open(out_path, 'w', encoding='utf-8') as f:
         f.write(f"=== PROCESSED (STITCHED) EVENT DUMP ===\n")

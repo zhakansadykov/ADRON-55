@@ -111,9 +111,8 @@ def main():
     raw_dir, years = args.raw_dir, args.years
     if raw_dir is None or years is None:
         try:
-            import yaml
-            with open(args.config, "r", encoding="utf-8") as f:
-                cfg = yaml.safe_load(f)
+            from src.config import load_config
+            cfg = load_config(args.config)
             raw_dir = raw_dir or cfg["data"]["raw_dir"]
             if years is None:
                 years = cfg["data"].get("years")

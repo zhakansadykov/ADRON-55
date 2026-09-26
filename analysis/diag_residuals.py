@@ -64,6 +64,10 @@ def main():
                     help="minimum planes per track (6 = 3+3, continuous slope)")
     ap.add_argument('--min-hits-row', type=int, default=50,
                     help="minimum hits in a plane before its offset is updated")
+    ap.add_argument('--csv', default=None,
+                    help="also write the per-plane result to this CSV, so that two "
+                         "runs (for instance one per observing season) can be "
+                         "compared without parsing the printed table")
     ap.add_argument('--season', default=None,
                     help="restrict to one observing season, e.g. 2021. Filtering is on the "
                          "event timestamp, not on the directory, so it is unaffected by "
@@ -72,9 +76,8 @@ def main():
                          "break the match against the catalogue.")
     args = ap.parse_args()
 
-    import yaml
-    with open(args.config, 'r', encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     data_cfg = cfg['data']
     catalog = os.path.join(data_cfg['processed_dir'], data_cfg['catalog_file'])
     current_align = cfg['geometry'].get('row_alignment_mm', {}) or {}
@@ -123,22 +126,34 @@ def main():
     print(f"CURRENT mean(slope_x) = {mx:+.4f} | mean(slope_y) = {my:+.4f}  (target: both ~0)\n")
 
     print(f"{'row':>4} {'proj':>5} {'n_hits':>8} {'mean_pos_mm':>12} "
-          f"{'current_off':>12} {'-> new_off':>12}")
-    print("-" * 60)
+          f"{'sem_mm':>8} {'rms_mm':>9} {'current_off':>12} {'-> new_off':>12}")
+    print("-" * 80)
     new_offsets = {}
+    per_plane = []
     for li in range(8):
         cur = float(current_align.get(li, current_align.get(str(li), 0.0)))
         vals = real_pos.get(li, [])
         if len(vals) < args.min_hits_row:
             new_offsets[li] = cur
             note = f"(too few hits, {len(vals)}) -> kept as is"
-            print(f"{li:>4} {ROW_PROJ[li]:>5} {len(vals):>8} {'—':>12} {cur:>12.1f}  {note}")
+            print(f"{li:>4} {ROW_PROJ[li]:>5} {len(vals):>8} {'—':>12} "
+                  f"{'—':>8} {'—':>9} {cur:>12.1f}  {note}")
+            per_plane.append((li, ROW_PROJ[li], len(vals), float('nan'),
+                              float('nan'), float('nan'), cur, cur))
             continue
-        mean_pos = float(np.mean(vals))
+        arr = np.asarray(vals, dtype=float)
+        mean_pos = float(arr.mean())
+        # The spread of the hit positions is the width of the illuminated
+        # aperture, not a measurement error, so the uncertainty on the mean is
+        # the standard error. It is what says whether a residual - or a
+        # difference between two observing seasons - is significant.
+        rms = float(arr.std(ddof=1)) if arr.size > 1 else float('nan')
+        sem = rms / np.sqrt(arr.size) if arr.size > 1 else float('nan')
         new_off = cur + mean_pos   # additive: shift the plane so the mean position goes to zero
         new_offsets[li] = new_off
-        print(f"{li:>4} {ROW_PROJ[li]:>5} {len(vals):>8} {mean_pos:>12.1f} "
-              f"{cur:>12.1f} {new_off:>12.1f}")
+        per_plane.append((li, ROW_PROJ[li], arr.size, mean_pos, sem, rms, cur, new_off))
+        print(f"{li:>4} {ROW_PROJ[li]:>5} {arr.size:>8} {mean_pos:>12.1f} "
+              f"{sem:>8.1f} {rms:>9.1f} {cur:>12.1f} {new_off:>12.1f}")
 
     print("\nUpdated row_alignment_mm (additive) - replace in settings.yaml:")
     print("row_alignment_mm:")
@@ -146,6 +161,23 @@ def main():
         print(f"  {li}: {new_offsets[li]:.1f}")
     print("\nRecompute reco and plots. If mean(slope) is not yet ~0, run diag_residuals again")
     print("(it converges in one to three passes).")
+
+    if args.csv:
+        import csv as _csv
+        os.makedirs(os.path.dirname(os.path.abspath(args.csv)), exist_ok=True)
+        with open(args.csv, 'w', newline='', encoding='utf-8') as fh:
+            w = _csv.writer(fh)
+            w.writerow(['season', 'n_single_tracks', 'mean_slope_x', 'mean_slope_y',
+                        'plane', 'proj', 'n_hits', 'mean_pos_mm', 'sem_mm', 'rms_mm',
+                        'current_offset_mm', 'new_offset_mm'])
+            for (li, proj, nh, mp, se, rm, cur, new) in per_plane:
+                w.writerow([args.season or 'all', n_single, f"{mx:.5f}", f"{my:.5f}",
+                            li + 1, proj, nh,
+                            '' if mp != mp else f"{mp:.2f}",
+                            '' if se != se else f"{se:.2f}",
+                            '' if rm != rm else f"{rm:.2f}",
+                            f"{cur:.1f}", f"{new:.1f}"])
+        print(f"Written: {args.csv}")
 
 
 if __name__ == '__main__':

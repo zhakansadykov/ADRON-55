@@ -114,12 +114,12 @@ def plot_zenith(clean, out):
             label=r'$\cos^2\theta\,\sin\theta$ (no acceptance corr.)')
     ax.set_xlabel('Zenith angle θ (deg)')
     ax.set_ylabel('Events')
-    ax.set_title('Zenith angle distribution (single penetrating tracks, 3+3)')
+    ax.set_title('Zenith angle distribution (single tracks, 3 planes per projection)')
     ax.legend(fontsize=9)
     ax.grid(True, ls='--', alpha=0.4)
     fig.tight_layout()
     save_figure(fig, os.path.join(out, 'fig_zenith_final'), caption=(
-        "Zenith-angle distribution of single penetrating tracks reconstructed with the "
+        "Zenith-angle distribution of single tracks with three active planes in each projection, reconstructed with the "
         "full set of hadron-block planes (3+3 points). The dashed curve is the "
         "cos^2(theta)*sin(theta) shape expected for atmospheric muons, normalized to "
         "the data over the populated range. The distribution is shown WITHOUT "
@@ -145,7 +145,7 @@ def plot_azimuth(clean, out):
     ax.grid(True, ls='--', alpha=0.4)
     fig.tight_layout()
     save_figure(fig, os.path.join(out, 'fig_azimuth_final'), caption=(
-        "Azimuthal distribution of single penetrating tracks (3+3 points). The dashed "
+        "Azimuthal distribution of single tracks with three active planes in each projection. The dashed "
         "line marks the isotropic expectation. The chi2/ndf relative to uniform is "
         "given in the title. The residual modulation is instrumental (differing lever "
         "arms of the X and Y projections); local topography is excluded because the "
@@ -167,7 +167,7 @@ def plot_skymap(clean, out):
     ax.set_xlabel('Right Ascension (deg)')
     ax.set_ylabel('Declination (deg)')
     ax.set_xlim(0, 360)
-    ax.set_title(f'Sky map, equatorial (single penetrating tracks, N={len(ra)})')
+    ax.set_title(f'Sky map, equatorial (single 3+3 tracks, N={len(ra)})')
     fig.tight_layout()
     save_figure(fig, os.path.join(out, 'fig_skymap_final'), caption=(
         "Equatorial sky map (right ascension vs declination) of single penetrating "

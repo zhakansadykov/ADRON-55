@@ -49,9 +49,8 @@ def main():
                     help="minimum summed plane signal for its centroid to be counted")
     args = ap.parse_args()
 
-    import yaml
-    with open(args.config, 'r', encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     data_cfg = cfg['data']
     expected = cfg['geometry'].get('expected_channels', {})
 

@@ -24,18 +24,12 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src import data_loader
+from src.geometry import default_detector
 
-# Planes and their sections, in assembly order
-ROW_CAMERAS = {
-    1: ['left_g', 'right_g'],
-    2: ['front_g', 'back_g'],
-    3: ['left_1', 'middle_1', 'right_1'],
-    4: ['front_1', 'back_1'],
-    5: ['left_2', 'middle_2', 'right_2'],
-    6: ['front_2', 'back_2'],
-    7: ['left_3', 'middle_3', 'right_3'],
-    8: ['front_3', 'back_3'],
-}
+_DETECTOR = default_detector()
+
+# Planes and their sections, in assembly order, from the detector description
+ROW_CAMERAS = {p.number: list(p.sections) for p in _DETECTOR.planes}
 
 
 def real_length(arr):
@@ -51,9 +45,8 @@ def main():
     ap.add_argument('--stride', type=int, default=14)
     args = ap.parse_args()
 
-    import yaml
-    with open(args.config, 'r', encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     data_cfg = cfg['data']
     expected = cfg['geometry'].get('expected_channels', {})
 

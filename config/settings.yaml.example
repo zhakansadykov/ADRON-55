@@ -1,9 +1,12 @@
 # ============================================================================
 # ADRON-55 / HADRON-55 reconstruction pipeline — configuration template
 # ----------------------------------------------------------------------------
-# Copy to config/settings.yaml and adjust the paths. The working settings.yaml
-# is git-ignored because it holds local absolute paths; this template is the
-# committed reference.
+# Copy to config/settings.yaml and adjust the paths if your raw data live
+# elsewhere. The paths below are relative to the repository root, so the file
+# works unchanged in any checkout; run every command from the repository root.
+# The working settings.yaml is git-ignored because it may hold local absolute
+# paths; this template is the committed reference and carries the published
+# parameter values.
 #
 # The values below are those used for the results reported in:
 #   An Open Reprocessing Pipeline and Detector-Response Characterization for
@@ -11,31 +14,11 @@
 # ============================================================================
 
 geometry:
-  # Plane heights (mm) above the reference level, indexed 0 = plane 1 (top)
-  # to 7 = plane 8 (lowest active plane).
-  heights: [4275, 4200, 1460, 1300, 1010, 820, 630, 470]
-
-  # Channel pitch (mm), uniform across all planes.
-  channel_width: 120
-
-  # Nominal channel count of each plane after section assembly.
-  # The parallel sections of a row OVERLAP: they cover the same transverse
-  # positions at different depths and are aligned by array index. Assembly is
-  # therefore an index-aligned sum, without reversal and without truncation to
-  # the shortest section (see preprocessing.combine_overlap).
-  expected_channels:
-    row_1: 50    # X: left_g + right_g
-    row_2: 69    # Y: front_g + back_g
-    row_3: 48    # X: left_1 + middle_1 + right_1
-    row_4: 72    # Y: front_1 + back_1
-    row_5: 48    # X
-    row_6: 72    # Y
-    row_7: 48    # X
-    row_8: 72    # Y
-
-  max_channels: 72
-  detector_size_mm: 8640
-  max_camera_size: 72
+  # The instrument itself - how many planes it has, how wide each one is, which
+  # readout sections belong to it, where it sits and what absorber lies above -
+  # is described in its own file. Point this at another description to process
+  # another calorimeter; no code change is required.
+  detector: config/detectors/adron55.yaml
 
   # Track-based alignment offsets (mm), subtracted in channel_to_mm.
   # Derived from the mean transverse residual of clean 3+3 tracks and iterated to
@@ -216,29 +199,8 @@ visualization:
 output:
   save_path: "output/reconstruction.html"
 
-# === ABSORBER STRUCTURE (top to bottom, between planes) ===
-# before_row_N is the material between plane N-1 and plane N; before_row_1 is
-# the material above plane 1. Cumulative depths run from 0.18 to 6.43 nuclear
-# interaction lengths at the lowest active plane.
-absorber:
-  materials:
-    lead: { X0_mm: 5.6, lambda_I_mm: 170.0, Z: 82 }
-    iron: { X0_mm: 17.6, lambda_I_mm: 168.0, Z: 26 }
-    air:  { X0_mm: 304000.0, lambda_I_mm: 900000.0, Z: 7.3 }
-
-  layers:
-    before_row_1: { material: lead, thickness_mm: 30 }
-    before_row_2: { material: lead, thickness_mm: 15 }
-    before_row_3:                                # between the two blocks:
-      - { material: lead, thickness_mm: 220 }    #   electromagnetic target
-      - { material: air,  thickness_mm: 2200 }   #   decay gap
-      - { material: lead, thickness_mm: 130 }    #   hadron converter
-      - { material: iron, thickness_mm: 100 }
-    before_row_4: { material: iron, thickness_mm: 100 }
-    before_row_5: { material: iron, thickness_mm: 130 }   # +100 mm of neutron
-    before_row_6: { material: iron, thickness_mm: 130 }   #  counters, which are
-    before_row_7: { material: iron, thickness_mm: 130 }   #  not absorber
-    before_row_8: { material: iron, thickness_mm: 100 }
+# === ABSORBER STRUCTURE (top to bottom, between planes) ===# The absorber stack is part of the instrument and is described together with
+# the planes, in the detector file named by geometry.detector above.
 
 # === EVENT QUALITY ===
 event_quality:
@@ -268,6 +230,24 @@ event_quality:
     min_track_layers: 2
     base_radius_channels: 3
     max_layer_skips: 1
+
+  # Weights of the composite quality score and the two constants inside it.
+  # These are the values every number in the paper was produced with. They are
+  # listed here rather than hard-coded so that the sensitivity of a result to
+  # this heuristic can be measured by changing the file (analysis/diag_quality_scan.py).
+  quality_weights:
+    penetration: 0.35
+    track_goodness: 0.25
+    topology: 0.20
+    cluster_purity: 0.10
+    energy_profile: 0.10
+    # The longitudinal profile does not yet enter the score, so this term is the
+    # same constant for every event: it shifts every score by 7 points and
+    # discriminates nothing.
+    energy_profile_constant: 70.0
+    # The purity term saturates at this many hits, so for any event above it the
+    # term is the constant 100.
+    purity_reference_hits: 50
 
   quality_classes:
     excellent: 85

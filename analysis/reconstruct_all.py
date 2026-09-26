@@ -134,9 +134,8 @@ def main():
     ap.add_argument('--out', default='output/paper_plots/reco.csv')
     args = ap.parse_args()
 
-    import yaml
-    with open(args.config, 'r', encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     data_cfg = cfg['data']
     catalog = os.path.join(data_cfg['processed_dir'], data_cfg['catalog_file'])
     if not os.path.exists(catalog):

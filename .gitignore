@@ -20,6 +20,8 @@ output/*
 logs/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
+!data/simulation/
+!data/simulation/*.csv
 !output/.gitkeep
 !logs/.gitkeep
 

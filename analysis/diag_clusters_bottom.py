@@ -31,11 +31,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src import data_loader, preprocessing
 from src.event_quality import find_clusters_in_layer
+from src.geometry import default_detector
 
-ROW_PROJ = {0: 'X', 2: 'X', 4: 'X', 6: 'X', 1: 'Y', 3: 'Y', 5: 'Y', 7: 'Y'}
-# X_layers run [7, 5, 3, 1] -> layer_idx [6, 4, 2, 0]; Y [8, 6, 4, 2] -> [7, 5, 3, 1]
-X_IDX = [6, 4, 2, 0]
-Y_IDX = [7, 5, 3, 1]
+_DETECTOR = default_detector()
+
+ROW_PROJ = {p.index: p.projection for p in _DETECTOR.planes}
+# The order unify_layers returns: each projection bottom to top.
+X_IDX = _DETECTOR.plane_indices('X', 'bottom_up')
+Y_IDX = _DETECTOR.plane_indices('Y', 'bottom_up')
 
 
 def main():
@@ -47,9 +50,8 @@ def main():
                     help="comma-separated hit_threshold values")
     args = ap.parse_args()
 
-    import yaml
-    with open(args.config, 'r', encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     data_cfg = cfg['data']
     expected = cfg['geometry'].get('expected_channels', {})
     eq_cfg = cfg.get('event_quality', {})

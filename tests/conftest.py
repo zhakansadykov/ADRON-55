@@ -6,8 +6,8 @@ the same parameter values as the published analysis.
 import os
 
 import pytest
-import yaml
 
+from src.config import load_config
 from src.event_quality import Cluster, TrackCandidate
 
 CONFIG_PATH = os.path.join(
@@ -18,9 +18,12 @@ CONFIG_PATH = os.path.join(
 
 @pytest.fixture(scope='session')
 def config():
-    """The released configuration template."""
-    with open(CONFIG_PATH, 'r', encoding='utf-8') as f:
-        return yaml.safe_load(f)
+    """The released configuration template, loaded the way the pipeline loads it.
+
+    Going through load_config rather than yaml.safe_load means the tests also
+    exercise the merge of the detector description into the settings.
+    """
+    return load_config(CONFIG_PATH)
 
 
 @pytest.fixture

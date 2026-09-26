@@ -48,14 +48,26 @@ necessary for unbiased results:
 | Good-run events                       | 243 746 |
 | Pre-selected                          | 164 227 (56.4%) |
 | Quality ≥ GOOD                        | 86 433 (29.7%) |
-| ≥ 1 three-dimensional track           | 65 620 (22.5%) |
-| Clean single 3+3 track sample         | 991 (0.34%) |
-| Azimuthal uniformity χ²/ndf (3+3)     | ≈1.3 × 10³ → 26 after corrections |
+| ≥ 1 three-dimensional track           | 65 609 (22.5%) |
+| Clean single 3+3 track sample         | 990 (0.34%) |
+| Localized-cluster sub-sample          | 199 of the 990 |
+| Azimuthal uniformity χ²/ndf (3+3)     | ≈1.3 × 10³ → 15.8 on 35 dof after calibration |
+| … after removing edge-to-edge planes  | 2.0 (same alignment, no refitting) |
+| … out of sample, alignment re-derived | 1.18 on 93 held-out events |
+| Geometric acceptance (θ < 80°)        | 124 m² sr |
 
 Plane occupancy falls from unity in the gamma block to 0.75 (X planes) and 0.61
 (Y planes) at 6.4 nuclear interaction lengths; the transverse profile resolves a
 narrower electromagnetic component in the gamma block (RMS 0.64 m against
 0.72 m).
+
+**The angular result is limited by how the planes are illuminated, not by the
+channel pitch.** In the clean 3+3 sample the median cluster spans the whole
+width of its plane in 73–79 % of events and carries no core, so its
+amplitude-weighted centroid reports the illuminated aperture rather than the
+particle. Removing every event in which any plane is lit from edge to edge takes
+the azimuthal flatness statistic from 15.8 to 2.0 without refitting anything.
+See `analysis/diag_illumination.py` and `analysis/diag_cluster_width.py`.
 
 ---
 
@@ -97,9 +109,17 @@ from the direction fit**; tracking uses only the six hadron-block planes.
 .
 ├── main.py                     # CLI entry point (scan / inspect / visualize / reconstruct)
 ├── config/
-│   ├── settings.yaml           # Local config (not committed — absolute paths)
-│   └── settings.yaml.example   # Template with the published parameter values
+│   ├── settings.yaml           # Local config (not committed)
+│   ├── settings.yaml.example   # Template with the published parameter values
+│   ├── detectors/
+│   │   └── adron55.yaml        # The instrument itself: planes, sections, absorber
+│   └── revision/               # Configurations behind Supplementary S1–S2
+│       ├── settings_realign.yaml   # Alignment re-derived on localized clusters
+│       ├── settings_split.yaml     # Alignment from one half of that sub-sample
+│       └── scan_configs/           # One file per tracking-parameter variation
 ├── src/                        # Pipeline modules
+│   ├── geometry.py             # Detector description loader (plane and absorber model)
+│   ├── config.py               # Configuration loading and validation
 │   ├── data_loader.py          # .dat parsing, HDF5 catalogue, good-run selection
 │   ├── preprocessing.py        # Section assembly (combine_overlap), channel to mm
 │   ├── event_quality.py        # Veto, clusters, road search, quality scoring
@@ -112,7 +132,8 @@ from the direction fit**; tracking uses only the six hadron-block planes.
 ├── docs/                       # Documentation
 ├── data/
 │   ├── raw/                    # Raw .dat files (not committed — see Zenodo)
-│   └── processed/              # HDF5 catalogue (not committed)
+│   ├── processed/              # HDF5 catalogue (not committed)
+│   └── simulation/             # Geant4 single-particle response (committed, small)
 ├── output/                     # Figures, HTML, CSV (not committed)
 ├── logs/                       # Run logs (not committed)
 ├── CITATION.cff
@@ -174,6 +195,53 @@ python analysis/paper_plots.py      --reco output/paper_plots/reco.csv
 A single streaming pass over the roughly 2.9 × 10⁵ events takes about ninety
 seconds on a laptop-class machine.
 
+Figures and tables of the revised article and of its Supplementary Material:
+
+```bash
+# Figure 1  detector cross-section, drawn from config/detectors/adron55.yaml
+python analysis/fig_detector.py        --config config/settings.yaml
+# Figures 2-5
+python analysis/fig_runs_timeline.py   --config config/settings.yaml
+python analysis/fig_longitudinal.py    --config config/settings.yaml
+python analysis/fig_transverse.py      --config config/settings.yaml
+python analysis/fig_angular.py         --reco output/paper_plots/reco.csv
+
+# Table 1  geometry;  Table 5  response;  Table 6  occupancy against threshold
+python analysis/make_table_geometry.py  --config config/settings.yaml
+python analysis/make_table_response.py  --config config/settings.yaml
+python analysis/make_table_threshold.py --config config/settings.yaml
+
+# Tables 7 and 8  plane illumination and azimuthal flatness
+python analysis/diag_cluster_width.py   --config config/settings.yaml --csv output/cluster_width.csv
+python analysis/diag_illumination.py    --config config/settings.yaml
+python analysis/make_table_illumination.py
+
+# Table S1  sensitivity to the quality selection (one pass, then offline scan)
+python analysis/diag_quality_scan.py dump --config config/settings.yaml
+python analysis/diag_quality_scan.py scan
+python analysis/make_table_quality.py
+
+# Table S2  sensitivity to the tracking parameters
+for c in config/revision/scan_configs/*.yaml; do
+    python analysis/diag_param_probe.py --config "$c" --stride 4 --append
+done
+python analysis/make_table_params.py
+
+# Figure 6  simulated response to single particles of five species
+python analysis/fig_species.py --sim data/simulation
+
+# Section S3  detector-level Monte Carlo and geometric acceptance
+python analysis/diag_plane_efficiency.py --config config/settings.yaml
+python analysis/toymc_acceptance.py      --config config/settings.yaml --index 3.5
+python analysis/toymc_compare.py
+```
+
+The alignment of Section 4.4 is re-derived with
+`config/revision/settings_realign.yaml`, and the held-out test of the same
+section with `config/revision/settings_split.yaml`; in both cases run
+`analysis/diag_residuals.py` to convergence and then `analysis/reconstruct_all.py`
+with the resulting configuration.
+
 ### Analysis scripts
 
 | Script | Purpose |
@@ -194,6 +262,29 @@ seconds on a laptop-class machine.
 | `analysis/fig_*.py`              | Individual paper figures |
 | `analysis/make_table_*.py`       | Geometry and response tables (LaTeX) |
 
+Added for the 2026 revision:
+
+| Script | Purpose |
+| ------ | ------- |
+| `analysis/fig_detector.py`        | Figure 1, detector cross-section drawn from the detector description |
+| `analysis/diag_cluster_width.py`  | Cluster extent, centroid and per-plane slope on single 3D tracks |
+| `analysis/diag_illumination.py`   | Illumination classes and the azimuthal harmonics of each (Tables 7, 8) |
+| `analysis/diag_plane_efficiency.py`| Per-plane efficiency by tag and probe, with sideband subtraction |
+| `analysis/diag_pedestals.py`      | Per-channel pedestals and the dead-channel map |
+| `analysis/diag_channel_profile.py`| Per-channel response profile used by the Monte Carlo |
+| `analysis/diag_clipping.py`       | Second readout range, clipping rates, lateral profile with and without clipped events |
+| `analysis/diag_quality_scan.py`   | `dump` records the five sub-scores; `scan` rebuilds the grade offline (Table S1) |
+| `analysis/diag_param_probe.py`    | One summary line per tracking configuration (Table S2) |
+| `analysis/diag_run_state.py`      | Per-run calorimeter sum, carpet multiplicity, clipping fraction |
+| `analysis/diag_signal_map.py`     | Channel-by-plane signal map |
+| `analysis/toymc_acceptance.py`    | Detector-level Monte Carlo: isotropic tracks through the real geometry and measured efficiencies |
+| `analysis/toymc_compare.py`       | Compares the simulated and measured angular distributions |
+| `analysis/make_table_threshold.py`| Table 6 |
+| `analysis/make_table_illumination.py` | Tables 7 and 8 |
+| `analysis/make_table_quality.py`  | Table S1 |
+| `analysis/make_table_params.py`   | Table S2 |
+| `analysis/fig_species.py`         | Figure 6, the simulated single-particle response, from `data/simulation/` |
+
 ---
 
 ## Known Limitations
@@ -202,17 +293,38 @@ seconds on a laptop-class machine.
   factor and an independent estimate from the detector documentation differ by
   three orders of magnitude; the scale must be anchored to the
   minimum-ionizing peak. No energy spectrum is reported until this is resolved.
+- **Most reconstructed directions are not measurements of the particle.** In the
+  clean 3+3 sample the median cluster spans the full width of its plane in
+  73–79 % of events and has no core, so its centroid reports the illuminated
+  aperture. Three such centroids are nearly collinear whatever the arrival
+  direction, the fitted slope collapses toward zero, and the azimuth is pinned
+  to a detector axis. Only 199 of the 990 events have a localized cluster in
+  every plane entering the fit, and the azimuth is a usable observable only on
+  those. An earlier version of this README attributed the residual second
+  harmonic to slope quantization at the 120 mm pitch; the detector-level Monte
+  Carlo (`analysis/toymc_acceptance.py`) shows that quantization accounts for
+  only 0.043 of a measured 0.245, so that explanation has been withdrawn.
 - **Angular resolution is geometry-limited.** Only about 30% of particles reach
-  the deepest planes, so most tracks are reconstructed from two points and their
-  slope is quantized. The clean 3+3 sample (991 events) is the basis of the
-  angular results.
+  the deepest planes, so most tracks are reconstructed from two points.
+- **Plane 4 is anomalous.** Tag and probe does not measure it: its accidental
+  rate is 0.35 and its residual distribution is flat. Its efficiency in the
+  Monte Carlo is set by hand to the single value (0.147) that reproduces the
+  observed 3+3 to 3+2 track ratio; it is the one tuned parameter in the
+  simulation.
+- **The gamma block clips.** 1.17 % of gamma-block cells sit at the 4095-count
+  ceiling, the low-sensitivity row does not recover them, and the 6.25 % of
+  events with at least one clipped gamma channel carry 50.1 % of the gamma
+  amplitude. The published gamma-block RMS width (0.638 m) is therefore an upper
+  limit; without those events it is 0.507 m.
 - **The particle classifier is not used.** It was written against an earlier
   plane arrangement and needs revision for hadron-block tracking.
 - **Acceptance correction** of the zenith distribution requires the
   collaboration's Geant4 model (Hadr55) and is left for a follow-up study.
-- **Azimuth is reported in the detector frame.** The recorded offset of the
-  detector X axis from north (`location.detector_angle_offset`) is applied only
-  in the conversion to equatorial coordinates.
+- **Azimuth is reported in the detector frame.** The orientation of the
+  detector X axis relative to north has not been surveyed, so
+  `location.detector_angle_offset` is set to 0 and no rotation is applied.
+  The equatorial map therefore carries an unknown constant offset in right
+  ascension; the declination coverage is unaffected.
 
 ---
 
@@ -245,8 +357,8 @@ records — are archived as a separate Zenodo record:
 If you use this pipeline, please cite the accompanying paper and the software
 DOI:
 
-> Sadykov, T.; Argynova, A.; Makhmet, K.; Kantarbayeva, D.; Tautayev, Y.;
-> Mukanov, Y.; Sadykov, Z. *An Open Reprocessing Pipeline and
+> Sadykov, Z.; Argynova, A.; Kantarbayeva, D.; Makhmet, K.; Mukanov, Y.;
+> Sadykov, T.; Tautayev, Y.; Umirzakov, A. *An Open Reprocessing Pipeline and
 > Detector-Response Characterization for the ADRON-55 High-Altitude Ionization
 > Calorimeter.* Appl. Sci. **2026**.
 

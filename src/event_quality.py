@@ -20,6 +20,7 @@ import os
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Tuple
 import numpy as np
+from src.geometry import Detector, default_detector
 from src.preprocessing import channel_to_mm
 
 logger = logging.getLogger(__name__)
@@ -247,22 +248,23 @@ def find_all_clusters(
     """
     Find the clusters of every plane.
 
-    The input lists run BOTTOM TO TOP, as produced by preprocessing.py:
-      X_layers[0] = plane 7 (deepest X), X_layers[3] = plane 1 (top X)
-      Y_layers[0] = plane 8 (deepest Y), Y_layers[3] = plane 2 (top Y)
-
-    They are converted here to the standard 0-7 indexing, with 0 = plane 1 (top).
+    The input lists run BOTTOM TO TOP, as produced by preprocessing.py; for
+    ADRON-55 that is planes 7, 5, 3, 1 in X and 8, 6, 4, 2 in Y. They are
+    converted here to the standard 0-based plane indexing, 0 = the top plane.
+    The plane numbers come from the detector description, so the mapping holds
+    for any stack, not only for four planes per projection.
     """
     eq_cfg = cfg.get('event_quality', {})
     hit_threshold = eq_cfg.get('hit_threshold', 30.0)
     min_cluster_size = eq_cfg.get('min_cluster_size', 1)
     min_cluster_amplitude = eq_cfg.get('min_cluster_amplitude', 50.0)
-    
+
+    detector = cfg.get('detector') or default_detector()
     all_clusters = []
-    
-    # Map the index within X_layers to the plane number (1-based)
-    x_row_numbers = [7, 5, 3, 1]
-    y_row_numbers = [8, 6, 4, 2]
+
+    # Map the index within X_layers / Y_layers to the plane number (1-based)
+    x_row_numbers = detector.plane_numbers('X', 'bottom_up')
+    y_row_numbers = detector.plane_numbers('Y', 'bottom_up')
     
     for i, layer_data in enumerate(X_layers):
         row_num = x_row_numbers[i]
@@ -359,9 +361,9 @@ def veto_engine(
     # 4) Flash check: signal concentrated in one or two adjacent planes.
     # Sum the energy of each plane (1-8)
     row_energies = {}
-    # X_layers: [row_7, row_5, row_3, row_1]
-    x_rows = [7, 5, 3, 1]
-    y_rows = [8, 6, 4, 2]
+    detector = cfg.get('detector') or default_detector()
+    x_rows = detector.plane_numbers('X', 'bottom_up')
+    y_rows = detector.plane_numbers('Y', 'bottom_up')
     for i, layer in enumerate(X_layers):
         row_energies[x_rows[i]] = float(np.sum(np.asarray(layer)))
     for i, layer in enumerate(Y_layers):
@@ -370,7 +372,7 @@ def veto_engine(
     # Adjacent plane pairs (1+2), (2+3), ..., (7+8): find the largest sum
     max_pair_energy = 0.0
     total_energy = sum(row_energies.values())
-    for r in range(1, 8):
+    for r in range(1, detector.n_planes):
         pair_e = row_energies.get(r, 0) + row_energies.get(r+1, 0)
         max_pair_energy = max(max_pair_energy, pair_e)
     
@@ -708,6 +710,18 @@ def compute_quality_score(
     """
     eq_cfg = cfg.get('event_quality', {})
     qc_cfg = eq_cfg.get('quality_classes', {})
+    # The five weights and the breakpoints of the sub-scores are read from the
+    # configuration so that the sensitivity of any result to this heuristic can
+    # be measured without editing the source. The defaults below are the values
+    # used for every number in the paper.
+    w_cfg = eq_cfg.get('quality_weights', {}) or {}
+    w_pen = float(w_cfg.get('penetration', 0.35))
+    w_fit = float(w_cfg.get('track_goodness', 0.25))
+    w_top = float(w_cfg.get('topology', 0.20))
+    w_pur = float(w_cfg.get('cluster_purity', 0.10))
+    w_ene = float(w_cfg.get('energy_profile', 0.10))
+    energy_profile_constant = float(w_cfg.get('energy_profile_constant', 70.0))
+    purity_reference_hits = float(w_cfg.get('purity_reference_hits', 50.0))
     
     # Any veto flag grades the event NOISE
     if veto.any_flag:
@@ -744,23 +758,26 @@ def compute_quality_score(
         topology_score = 50.0
     
     # 4. Cluster purity (0-100)
-    # Hits inside clusters relative to a reference count; high means little noise
+    # Hits inside clusters relative to a reference count; high means little noise.
+    # Note that this saturates at purity_reference_hits, so for any event with
+    # that many hits the term is the constant 100.
     if topology.n_hits > 0:
-        cluster_purity = min(100, (topology.n_hits / max(topology.n_hits, 50)) * 100)
+        cluster_purity = min(100, (topology.n_hits / max(topology.n_hits, purity_reference_hits)) * 100)
     else:
         cluster_purity = 0.0
     
     # 5. Energy profile score (0-100)
-    # Placeholder: the longitudinal profile is not yet used here
-    energy_profile_score = 70.0  # placeholder
+    # Placeholder: the longitudinal profile is not yet used here, so this term is
+    # the same constant for every event and shifts every score by the same amount.
+    energy_profile_score = energy_profile_constant
     
     # Combined score
     quality_score = (
-        penetration_score * 0.35 +
-        track_goodness * 0.25 +
-        topology_score * 0.20 +
-        cluster_purity * 0.10 +
-        energy_profile_score * 0.10
+        penetration_score * w_pen +
+        track_goodness * w_fit +
+        topology_score * w_top +
+        cluster_purity * w_pur +
+        energy_profile_score * w_ene
     )
     
     # Grade

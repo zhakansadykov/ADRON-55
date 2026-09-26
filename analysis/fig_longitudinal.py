@@ -40,12 +40,15 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src import data_loader, preprocessing
+from src.geometry import default_detector
+
+_DETECTOR = default_detector()
 from analysis.plot_style import apply_style, COLORS, save_figure
 apply_style()
 
 ROW_PROJ = {0: 'X', 1: 'Y', 2: 'X', 3: 'Y', 4: 'X', 5: 'Y', 6: 'X', 7: 'Y'}
-X_IDX = [6, 4, 2, 0]   # order of X_layers -> layer_idx
-Y_IDX = [7, 5, 3, 1]
+X_IDX = _DETECTOR.plane_indices('X', 'bottom_up')   # order of X_layers -> layer_idx
+Y_IDX = _DETECTOR.plane_indices('Y', 'bottom_up')
 
 
 def wilson(k, n, z=1.0):
@@ -91,11 +94,16 @@ def main():
     ap.add_argument('--from-npz', default=None,
                     help="load the accumulators produced by longitudinal_blocks.py "
                          "instead of scanning the raw files")
+    ap.add_argument('--from-csv', default=None,
+                    help="redraw the figure from a longitudinal_profile.csv written "
+                         "by an earlier run, leaving every measured value unchanged "
+                         "and taking the depth axis from the detector description. "
+                         "Use it to reproduce a published figure after a correction "
+                         "to the geometry, without a second pass over the raw files.")
     args = ap.parse_args()
 
-    import yaml
-    with open(args.config, 'r', encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     data_cfg = cfg['data']
     expected = cfg['geometry'].get('expected_channels', {})
     ped = cfg['filters'].get('hit_threshold', 5)
@@ -108,7 +116,28 @@ def main():
 
     x0, li, mm = cumulative_depth(cfg)
 
-    if args.from_npz:
+    if args.from_csv:
+        # Redraw from the profile this script itself wrote. Nothing is
+        # recomputed from the data: the occupancies, the Wilson intervals and
+        # the depositions are taken as they stand, and only the depth axis is
+        # rebuilt from the detector description above. This is what makes a
+        # published figure reproducible after a correction to the geometry.
+        import csv as _csv
+        with open(args.from_csv, newline='', encoding='utf-8') as _fh:
+            table = list(_csv.DictReader(_fh))
+        if len(table) != 8:
+            raise SystemExit(f"{args.from_csv}: expected 8 planes, got {len(table)}")
+        def _col(key):
+            return np.array([float(r[key]) for r in table])
+        n_ch_row = _col('n_channels')
+        occupancy = _col('occupancy')
+        occ_lo, occ_hi = _col('occ_lo'), _col('occ_hi')
+        occ_err2 = np.vstack([occupancy - occ_lo, occ_hi - occupancy])
+        mean_e, e_err = _col('mean_energy_adc'), _col('energy_err')
+        e_perch = _col('energy_per_channel')
+        e_perch_err = _col('energy_per_channel_err')
+        n = seen = excluded = below_trigger = 0
+    elif args.from_npz:
         d = np.load(args.from_npz)
         occ, esum, esq = d['occ'], d['esum'], d['esq']
         n, seen, excluded, below_trigger = (int(v) for v in d['counts'])
@@ -148,38 +177,42 @@ def main():
             if n >= args.sample:
                 break
 
-    if n == 0:
-        raise SystemExit("No events; check raw_dir, years and exclude_files.")
+    if not args.from_csv:
+        if n == 0:
+            raise SystemExit("No events; check raw_dir, years and exclude_files.")
 
-    occupancy = occ / n
-    occ_lo = np.zeros(8); occ_hi = np.zeros(8)
-    for i in range(8):
-        occ_lo[i], occ_hi[i] = wilson(occ[i], n)
-    occ_err2 = np.vstack([occupancy - occ_lo, occ_hi - occupancy])  # (2,8)
+        occupancy = occ / n
+        occ_lo = np.zeros(8); occ_hi = np.zeros(8)
+        for i in range(8):
+            occ_lo[i], occ_hi[i] = wilson(occ[i], n)
+        occ_err2 = np.vstack([occupancy - occ_lo, occ_hi - occupancy])  # (2,8)
 
-    mean_e = esum / n
-    var_e = esq / n - mean_e ** 2
-    e_err = np.sqrt(np.maximum(var_e, 0) / n)              # SEM
-    e_perch = mean_e / n_ch_row
-    e_perch_err = e_err / n_ch_row
+        mean_e = esum / n
+        var_e = esq / n - mean_e ** 2
+        e_err = np.sqrt(np.maximum(var_e, 0) / n)              # SEM
+        e_perch = mean_e / n_ch_row
+        e_perch_err = e_err / n_ch_row
 
     os.makedirs(args.out, exist_ok=True)
 
     # --- CSV ---
     import csv
     csv_path = os.path.join(args.out, 'longitudinal_profile.csv')
-    with open(csv_path, 'w', newline='', encoding='utf-8') as f:
-        w = csv.writer(f)
-        w.writerow(['row', 'proj', 'n_channels', 'depth_X0', 'depth_lambdaI',
-                    'depth_mm', 'occupancy', 'occ_lo', 'occ_hi',
-                    'mean_energy_adc', 'energy_err',
-                    'energy_per_channel', 'energy_per_channel_err'])
-        for i in range(8):
-            w.writerow([i + 1, ROW_PROJ[i], int(n_ch_row[i]),
-                        f"{x0[i]:.3f}", f"{li[i]:.4f}", f"{mm[i]:.0f}",
-                        f"{occupancy[i]:.5f}", f"{occ_lo[i]:.5f}", f"{occ_hi[i]:.5f}",
-                        f"{mean_e[i]:.1f}", f"{e_err[i]:.1f}",
-                        f"{e_perch[i]:.2f}", f"{e_perch_err[i]:.2f}"])
+    if args.from_csv:
+        csv_path = args.from_csv           # redraw: the profile is an input
+    else:
+        with open(csv_path, 'w', newline='', encoding='utf-8') as f:
+          w = csv.writer(f)
+          w.writerow(['row', 'proj', 'n_channels', 'depth_X0', 'depth_lambdaI',
+                      'depth_mm', 'occupancy', 'occ_lo', 'occ_hi',
+                      'mean_energy_adc', 'energy_err',
+                      'energy_per_channel', 'energy_per_channel_err'])
+          for i in range(8):
+              w.writerow([i + 1, ROW_PROJ[i], int(n_ch_row[i]),
+                          f"{x0[i]:.3f}", f"{li[i]:.4f}", f"{mm[i]:.0f}",
+                          f"{occupancy[i]:.5f}", f"{occ_lo[i]:.5f}", f"{occ_hi[i]:.5f}",
+                          f"{mean_e[i]:.1f}", f"{e_err[i]:.1f}",
+                          f"{e_perch[i]:.2f}", f"{e_perch_err[i]:.2f}"])
 
     # --- Figure: separate X and Y curves ---
     xrows = np.array([2, 4, 6])          # hadron-block X: planes 3, 5, 7
@@ -240,8 +273,12 @@ def main():
     png = base + '.png'
 
     # --- terminal output ---
-    print(f"Events used: {n} (examined {seen}, "
-          f"excluded by good-run: {excluded}, below trigger: {below_trigger})")
+    if args.from_csv:
+        print(f"Redrawn from {args.from_csv}; measured values unchanged, "
+              f"depth axis rebuilt from {args.config}")
+    else:
+        print(f"Events used: {n} (examined {seen}, "
+              f"excluded by good-run: {excluded}, below trigger: {below_trigger})")
     print(f"Written: {png}\n         {png.replace('.png', '.pdf')}\n         {csv_path}")
 
     # ================= PASTE-BLOCK =================

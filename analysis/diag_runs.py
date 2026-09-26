@@ -26,13 +26,11 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.data_loader import iter_all_events, CAMERA_TO_ROW, X_ROWS, Y_ROWS
+from src.geometry import default_detector
 
-ALL_CAMERAS = [
-    'left_g', 'right_g', 'front_g', 'back_g',
-    'left_1', 'middle_1', 'right_1', 'front_1', 'back_1',
-    'left_2', 'middle_2', 'right_2', 'front_2', 'back_2',
-    'left_3', 'middle_3', 'right_3', 'front_3', 'back_3',
-]
+_DETECTOR = default_detector()
+
+ALL_CAMERAS = list(_DETECTOR.section_order)
 Y_CAMERAS = [c for c in ALL_CAMERAS if CAMERA_TO_ROW[c] in Y_ROWS]
 
 
@@ -56,9 +54,8 @@ def main():
     ap.add_argument('--out', default='output/paper_plots')
     args = ap.parse_args()
 
-    import yaml
-    with open(args.config, 'r', encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     data_cfg = cfg['data']
     thr = args.hit_threshold if args.hit_threshold is not None \
         else cfg.get('filters', {}).get('hit_threshold', 5)

@@ -84,9 +84,8 @@ def main():
     ap.add_argument('--out', default='output/blocks')
     args = ap.parse_args()
 
-    import yaml
-    with open(args.config, encoding='utf-8') as f:
-        cfg = yaml.safe_load(f)
+    from src.config import load_config
+    cfg = load_config(args.config)
     data_cfg = cfg['data']
     exclude_set = set(data_cfg.get('exclude_files', []) or [])
     os.makedirs(args.out, exist_ok=True)

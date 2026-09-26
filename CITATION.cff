@@ -8,21 +8,16 @@ message: >-
   and the accompanying paper.
 type: software
 authors:
-  - given-names: Turlan
+  - given-names: Zhakypbek
     family-names: Sadykov
-    orcid: 'https://orcid.org/0000-0002-4349-4616'
+    orcid: 'https://orcid.org/0000-0001-7527-8945'
     affiliation: >-
       Institute of Physics and Technology, Satbayev University,
       Almaty, Kazakhstan
+    email: zhakansadykov@gmail.com
   - given-names: Alia
     family-names: Argynova
     orcid: 'https://orcid.org/0000-0002-3800-1485'
-    affiliation: >-
-      Institute of Physics and Technology, Satbayev University,
-      Almaty, Kazakhstan
-  - given-names: Khanshaiym
-    family-names: Makhmet
-    orcid: 'https://orcid.org/0000-0001-8700-7640'
     affiliation: >-
       Institute of Physics and Technology, Satbayev University,
       Almaty, Kazakhstan
@@ -32,9 +27,9 @@ authors:
     affiliation: >-
       Institute of Physics and Technology, Satbayev University,
       Almaty, Kazakhstan
-  - given-names: Yernar
-    family-names: Tautayev
-    orcid: 'https://orcid.org/0000-0003-3891-8733'
+  - given-names: Khanshaiym
+    family-names: Makhmet
+    orcid: 'https://orcid.org/0000-0001-8700-7640'
     affiliation: >-
       Institute of Physics and Technology, Satbayev University,
       Almaty, Kazakhstan
@@ -44,13 +39,24 @@ authors:
     affiliation: >-
       Institute of Physics and Technology, Satbayev University,
       Almaty, Kazakhstan
-  - given-names: Zhakypbek
+  - given-names: Turlan
     family-names: Sadykov
-    orcid: 'https://orcid.org/0000-0001-7527-8945'
+    orcid: 'https://orcid.org/0000-0002-4349-4616'
     affiliation: >-
       Institute of Physics and Technology, Satbayev University,
       Almaty, Kazakhstan
-    email: zhakansadykov@gmail.com
+  - given-names: Yernar
+    family-names: Tautayev
+    orcid: 'https://orcid.org/0000-0003-3891-8733'
+    affiliation: >-
+      Institute of Physics and Technology, Satbayev University,
+      Almaty, Kazakhstan
+  - given-names: Arman
+    family-names: Umirzakov
+    orcid: 'https://orcid.org/0000-0002-0941-0271'
+    affiliation: >-
+      Institute of Physics and Technology, Satbayev University,
+      Almaty, Kazakhstan
 repository-code: 'https://github.com/zhakansadykov/ADRON-55'
 abstract: >-
   An open, scripted reconstruction pipeline for the ADRON-55
@@ -73,7 +79,8 @@ keywords:
   - track-based alignment
   - reproducibility
 license: BSD-3-Clause
-version: '1.0.1'
+version: '1.1.0'
+date-released: '2026-09-12'
 preferred-citation:
   type: article
   title: >-
@@ -81,26 +88,29 @@ preferred-citation:
     Characterization for the ADRON-55 High-Altitude Ionization
     Calorimeter
   authors:
-    - given-names: Turlan
-      family-names: Sadykov
-      orcid: 'https://orcid.org/0000-0002-4349-4616'
-    - given-names: Alia
-      family-names: Argynova
-      orcid: 'https://orcid.org/0000-0002-3800-1485'
-    - given-names: Khanshaiym
-      family-names: Makhmet
-      orcid: 'https://orcid.org/0000-0001-8700-7640'
-    - given-names: Dinara
-      family-names: Kantarbayeva
-      orcid: 'https://orcid.org/0009-0008-9300-5121'
-    - given-names: Yernar
-      family-names: Tautayev
-      orcid: 'https://orcid.org/0000-0003-3891-8733'
-    - given-names: Yernazar
-      family-names: Mukanov
-      orcid: 'https://orcid.org/0000-0001-9528-5069'
     - given-names: Zhakypbek
       family-names: Sadykov
       orcid: 'https://orcid.org/0000-0001-7527-8945'
+    - given-names: Alia
+      family-names: Argynova
+      orcid: 'https://orcid.org/0000-0002-3800-1485'
+    - given-names: Dinara
+      family-names: Kantarbayeva
+      orcid: 'https://orcid.org/0009-0008-9300-5121'
+    - given-names: Khanshaiym
+      family-names: Makhmet
+      orcid: 'https://orcid.org/0000-0001-8700-7640'
+    - given-names: Yernazar
+      family-names: Mukanov
+      orcid: 'https://orcid.org/0000-0001-9528-5069'
+    - given-names: Turlan
+      family-names: Sadykov
+      orcid: 'https://orcid.org/0000-0002-4349-4616'
+    - given-names: Yernar
+      family-names: Tautayev
+      orcid: 'https://orcid.org/0000-0003-3891-8733'
+    - given-names: Arman
+      family-names: Umirzakov
+      orcid: 'https://orcid.org/0000-0002-0941-0271'
   journal: Applied Sciences
   year: 2026

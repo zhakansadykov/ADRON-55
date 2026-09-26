@@ -6,6 +6,8 @@ from typing import List, Dict, Optional, Iterator
 
 import numpy as np
 
+from src.geometry import Detector, default_detector
+
 try:
     import h5py
     HDF5_AVAILABLE = True
@@ -122,21 +124,31 @@ def iter_all_events(raw_dir: str, years: Optional[List[int]] = None) -> Iterator
 # 2. FILTERS
 # ============================================================
 
-def compute_event_stats(event: Dict, hit_threshold: int = 5) -> Dict:
+def compute_event_stats(event: Dict, hit_threshold: int = 5,
+                        detector: Detector = None) -> Dict:
     """Event statistics used for the pre-selection and the catalogue.
 
-    active_layers counts PHYSICAL PLANES (0-8), not readout sections: a plane is
+    active_layers counts PHYSICAL PLANES, not readout sections: a plane is
     active if at least one of its parallel sections fired. active_rows_x and
     active_rows_y give the active planes of each projection separately, which
     matters because a three-dimensional direction needs both projections.
+
+    Which section belongs to which plane, and which planes count as the bottom
+    of the stack, come from the detector description; `detector` defaults to
+    ADRON-55.
     """
+    detector = detector or _DETECTOR
+    section_to_plane = detector.section_to_plane_number
+    x_planes = set(detector.plane_numbers('X'))
+    y_planes = set(detector.plane_numbers('Y'))
+    bottom_keys = detector.bottom_sections
+
     arrays = event.get('arrays', {})
 
     total_energy = 0
     n_hits = 0
     active_row_set = set()
     bottom_has_signal = False
-    bottom_keys = {'front_3', 'back_3', 'left_3', 'middle_3', 'right_3'}
 
     for name, arr in arrays.items():
         valid = [x for x in arr if x > 0]
@@ -147,21 +159,21 @@ def compute_event_stats(event: Dict, hit_threshold: int = 5) -> Dict:
         n_hits += layer_hits
 
         if layer_hits > 0:
-            row = CAMERA_TO_ROW.get(name)
+            row = section_to_plane.get(name)
             if row is not None:
                 active_row_set.add(row)
         if name in bottom_keys and layer_hits > 0:
             bottom_has_signal = True
 
-    active_rows_x = len(active_row_set & X_ROWS)
-    active_rows_y = len(active_row_set & Y_ROWS)
+    active_rows_x = len(active_row_set & x_planes)
+    active_rows_y = len(active_row_set & y_planes)
 
     return {
         'total_energy': total_energy,
         'n_hits': n_hits,
-        'active_layers': len(active_row_set),   # physical planes (0-8)
-        'active_rows_x': active_rows_x,          # active X planes (0-4)
-        'active_rows_y': active_rows_y,          # active Y planes (0-4)
+        'active_layers': len(active_row_set),   # physical planes
+        'active_rows_x': active_rows_x,          # active X planes
+        'active_rows_y': active_rows_y,          # active Y planes
         'bottom_has_signal': bottom_has_signal,
         'n_layers_total': len(arrays),
     }
@@ -200,24 +212,17 @@ def passes_filters(stats: Dict, filters_cfg: Dict) -> tuple[bool, str]:
 # 3. HDF5 CATALOGUE
 # ============================================================
 
-EXPECTED_LAYERS = [
-    'right_g', 'left_g', 'front_g', 'back_g',
-    'right_1', 'middle_1', 'left_1', 'front_1', 'back_1',
-    'right_2', 'middle_2', 'left_2', 'front_2', 'back_2',
-    'right_3', 'middle_3', 'left_3', 'front_3', 'back_3',
-]
+# The layout below is derived from the detector description rather than written
+# out here, so that pointing the pipeline at another instrument does not mean
+# editing this module. These module-level names carry the ADRON-55 values and
+# are imported by the analysis scripts; to work with a different instrument,
+# pass its Detector to the functions that accept one.
+_DETECTOR = default_detector()
 
-# Readout section -> physical plane number (1-8).
-# The suffix gives the tier, the prefix the projection
-# (left/right/middle -> X, front/back -> Y).
-CAMERA_TO_ROW = {
-    'left_g': 1, 'right_g': 1,   'front_g': 2, 'back_g': 2,
-    'left_1': 3, 'middle_1': 3, 'right_1': 3,   'front_1': 4, 'back_1': 4,
-    'left_2': 5, 'middle_2': 5, 'right_2': 5,   'front_2': 6, 'back_2': 6,
-    'left_3': 7, 'middle_3': 7, 'right_3': 7,   'front_3': 8, 'back_3': 8,
-}
-X_ROWS = {1, 3, 5, 7}
-Y_ROWS = {2, 4, 6, 8}
+EXPECTED_LAYERS = list(_DETECTOR.section_order)
+CAMERA_TO_ROW = dict(_DETECTOR.section_to_plane_number)
+X_ROWS = set(_DETECTOR.plane_numbers('X'))
+Y_ROWS = set(_DETECTOR.plane_numbers('Y'))
 
 def build_catalog(raw_dir: str, output_path: str,
                   years: Optional[List[int]] = None,

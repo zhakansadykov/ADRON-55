@@ -5,6 +5,7 @@ import yaml
 import logging
 import numpy as np
 from src import data_loader, preprocessing, event_quality, tracker, visualizer, exporter, physics
+from src.config import DEFAULT_CONFIG_PATH, load_config as _load_config
 
 def setup_logging():
     os.makedirs('logs', exist_ok=True)
@@ -17,9 +18,14 @@ def setup_logging():
     fh.setFormatter(logging.Formatter('%(asctime)s | %(levelname)s | %(name)s | %(message)s'))
     root_logger.addHandler(fh)
 
-def load_config(path="config/settings.yaml"):
-    with open(path, 'r', encoding='utf-8') as f:
-        return yaml.safe_load(f)
+def load_config(path=DEFAULT_CONFIG_PATH):
+    """Read the settings and merge in the detector description.
+
+    Kept as a thin wrapper so that `from main import load_config` still works;
+    the loader itself lives in src/config.py, where every entry point can reach
+    it.
+    """
+    return _load_config(path)
 
 def ensure_catalog(cfg):
     data_cfg = cfg['data']
