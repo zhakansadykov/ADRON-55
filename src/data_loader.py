@@ -76,7 +76,8 @@ def parse_dat_file(filepath: str) -> List[Dict]:
                         layer_name = parts[0].strip()
                         data_str = parts[2].strip()
                         try:
-                            data_arr = [int(x) for x in data_str.split()]
+                            data_arr = [-1 if x == 'None' else int(x)
+                                    for x in data_str.split()]
                             if layer_name != "scinti":
                                 current_event['arrays'][layer_name] = data_arr
                         except ValueError:

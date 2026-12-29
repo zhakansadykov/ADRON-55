@@ -15,6 +15,9 @@ release. To reproduce the paper, use the tag `v1.1.0`.
 - **Channels after a −1 marker.** −1 marks a channel without a reading, not the
   end of a section. Version 1.1.0 cut the section at the first one and lost the
   channels after it: 137 live channels of the 864 in the hadron block.
+- **The word `None`.** 35 runs write `None` where the others write −1. Version
+  1.1.0 dropped such sections, and these runs were listed as having an inactive
+  DAQ branch.
 
 ### Not yet re-derived
 
