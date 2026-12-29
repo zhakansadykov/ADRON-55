@@ -41,6 +41,12 @@ necessary for unbiased results:
 
 ### Key results (2021 and 2023 data set)
 
+> These are the numbers of version 1.1.0, the one used for the paper. This branch
+> corrects how the raw files are read and how runs and events are selected. The
+> corrections are added one at a time and are still being checked; they change the
+> numbers below, which will be updated with the next release. See
+> [`CHANGELOG.md`](CHANGELOG.md).
+
 | Quantity                              | Value |
 | ------------------------------------- | ----- |
 | Recorded events                       | 291 358 |
@@ -97,9 +103,11 @@ from the direction fit**; tracking uses only the six hadron-block planes.
 > **Critical detail — overlapping sections.** Each row is read out as two
 > (gamma) or three (hadron X) sections that *overlap* in the transverse
 > coordinate rather than tile it. They are therefore summed channel by channel
-> with aligned indices — not concatenated, not reversed, and not truncated to
-> the shortest section. Getting this wrong folds or collapses the position
-> measurement and biases every downstream result.
+> with aligned indices — not concatenated and not truncated to the shortest
+> section. The gamma sections `right_g` and `back_g` are read out in the direction
+> opposite to `left_g` and `front_g` and are reversed before the sum. Getting this
+> wrong folds or collapses the position measurement and biases every downstream
+> result.
 
 ---
 
@@ -185,6 +193,7 @@ python main.py reconstruct --min-quality GOOD --save-csv output/reco.csv
 ### Reproducing the paper
 
 ```bash
+git checkout v1.1.0                                              # the version used for the paper
 python main.py scan                                              # event catalogue
 python analysis/audit_raw_files.py  --config config/settings.yaml  # integrity audit
 python analysis/cutflow.py          --config config/settings.yaml  # Table 4
@@ -289,6 +298,8 @@ Added for the 2026 revision:
 
 ## Known Limitations
 
+- **The alignment offsets and the per-plane response are those of 1.1.0.** They
+  have not been re-derived since the reading of the raw files was corrected.
 - **The absolute energy scale is not finalized.** The inherited conversion
   factor and an independent estimate from the detector documentation differ by
   three orders of magnitude; the scale must be anchored to the

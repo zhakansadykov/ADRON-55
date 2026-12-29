@@ -7,11 +7,15 @@ logger = logging.getLogger(__name__)
 
 
 def prepare_array(arr, target_len):
-    """Truncate the array at the first -1 marker."""
+    """Return the section as floats, with the -1 markers read as empty channels.
+
+    The raw format writes -1 for a channel that gave no reading. Twelve channels
+    carry it in every event, most of them in the middle of a section, and any
+    channel may carry it occasionally. It does not mark the end of the data: the
+    channels after it hold signal and must keep their index.
+    """
     arr = np.array(arr, dtype=np.float64)
-    neg1_idx = np.where(arr == -1)[0]
-    if len(neg1_idx) > 0:
-        arr = arr[:neg1_idx[0]]
+    arr[arr < 0] = 0.0
     # Padding is applied later, in combine_overlap
     return arr
 
@@ -27,11 +31,13 @@ def pad_to_expected(data, expected_len):
 def combine_overlap(cameras_data, expected_len):
     """Sum the sections of one plane, aligned BY ARRAY INDEX (overlap).
 
-    Per the detector channel map, element[0] of every section of a plane maps to
-    the same transverse position (left_g[0]<->right_g[0],
-    right_1[0]<->middle_1[0]<->left_1[0]), so the sections are combined WITHOUT
-    reversal. Each section is padded with zeros, or truncated, to expected_len;
-    it is never truncated to the length of the shortest section.
+    Per the detector channel map, element[0] of every hadron-block section of a
+    plane maps to the same transverse position (right_1[0]<->middle_1[0]<->
+    left_1[0]), so the sections are combined WITHOUT reversal. In the gamma block
+    right_g and back_g are read out in the opposite direction; unify_layers turns
+    them round before calling this function. Each section is padded with zeros,
+    or truncated, to expected_len; it is never truncated to the length of the
+    shortest section.
     A particle crosses one section at a given depth, so at each transverse
     position usually only one term is non-zero.
     """
@@ -46,8 +52,10 @@ def unify_layers(arrays_dict, expected_channels, detector: Detector = None):
 
     The parallel sections of a plane sit at different depths but cover the same
     transverse positions (see the detector channel map). Assembly is therefore a
-    sum of the sections aligned by array index, WITHOUT reversal and WITHOUT
-    truncation to the shortest one. Absent sections contribute zeros.
+    sum of the sections aligned by array index, WITHOUT truncation to the
+    shortest one. Only right_g and back_g are reversed first: they are read out
+    in the direction opposite to left_g and front_g. Absent sections contribute
+    zeros.
 
     Which sections make up which plane, and which projection each plane
     measures, comes from the detector description rather than from this
@@ -70,6 +78,8 @@ def unify_layers(arrays_dict, expected_channels, detector: Detector = None):
     for name in detector.section_order:
         if name in arrays_dict:
             prepared[name] = prepare_array(arrays_dict[name], detector.max_channels)
+            if name in ('right_g', 'back_g'):
+                prepared[name] = prepared[name][::-1]
         else:
             prepared[name] = np.zeros(0, dtype=np.float64)
             logger.debug(f"Section '{name}' absent from the event; filled with zeros.")

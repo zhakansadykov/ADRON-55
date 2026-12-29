@@ -122,48 +122,13 @@ data:
   # so global_id remains stable. Regenerate with analysis/diag_runs.py and
   # analysis/audit_raw_files.py.
   #
-  # 40 files, 47 612 events (16.3% of the data set):
-  #   35 runs with an inactive DAQ branch (front/back sections of three of the
-  #      four Y planes absent),
+  # 5 files, 1280 events (0.4% of the data set):
   #    3 files whose events duplicate another file,
   #    2 files holding 2022 events misfiled into the 2021 directory.
+  #
+  # Version 1.1.0 also listed 35 runs with an inactive DAQ branch. They write the
+  # word None instead of -1, and the reader of that version dropped such sections.
   exclude_files:
-    # --- inactive DAQ branch (dead Y readout) ---
-    - 210405_0.dat
-    - 210406_0.dat
-    - 210528_0.dat
-    - 210529_0.dat
-    - 210603.dat
-    - 210811.dat
-    - 210813.dat
-    - 210815.dat
-    - 210817.dat
-    - 210819x.dat
-    - 210821.dat
-    - 210827.dat
-    - 211003.dat
-    - 211021.dat
-    - 211023.dat
-    - 211025.dat
-    - 211027.dat
-    - 211029.dat
-    - 211031.dat
-    - 211112.dat
-    - 211114.dat
-    - 211116.dat
-    - 211201.dat
-    - 211202.dat
-    - 211203.dat
-    - 211205.dat
-    - 211207.dat
-    - 211209.dat
-    - 211211.dat
-    - 211213.dat
-    - 211215.dat
-    - 211217.dat
-    - 211219.dat
-    - 211221.dat
-    - 230413.dat
     # --- duplicate records ---
     - 210206-c.dat    # 244 events, all present in 210206.dat
     - 210811-c.dat    # 199 events, all present in 210811.dat
