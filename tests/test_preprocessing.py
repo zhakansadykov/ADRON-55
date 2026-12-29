@@ -23,9 +23,19 @@ def _empty_event(**overrides):
 
 class TestPrepareArray:
 
-    def test_truncates_at_minus_one(self):
+    def test_minus_one_is_an_empty_channel(self):
+        """-1 marks a channel without a reading; the ones after it are kept."""
         result = preprocessing.prepare_array([10, 20, 30, -1, 40, 50], 72)
-        assert list(result) == [10, 20, 30]
+        assert list(result) == [10, 20, 30, 0, 40, 50]
+
+    def test_minus_one_in_first_channel(self):
+        result = preprocessing.prepare_array([-1, 20, 30], 72)
+        assert list(result) == [0, 20, 30]
+
+    def test_input_is_not_modified(self):
+        raw = np.array([10.0, -1.0, 30.0])
+        preprocessing.prepare_array(raw, 72)
+        assert list(raw) == [10, -1, 30]
 
     def test_no_minus_one(self):
         result = preprocessing.prepare_array([10, 20, 30], 72)
@@ -98,6 +108,17 @@ class TestUnifyLayers:
         row_1 = X[3]                       # plane 1 is the last entry, bottom to top
         assert list(row_1[:5]) == [11, 22, 33, 44, 55]
         assert row_1[5:].sum() == 0
+
+    def test_signal_after_a_dead_channel_keeps_its_position(self, config):
+        """front_1 has a dead channel at 35; the signal at 50 must stay at 50."""
+        expected = config['geometry']['expected_channels']
+        section = [0] * 72
+        section[35], section[50] = -1, 400
+        arrays = _empty_event(front_1=section)
+        _, _, Y, Y_idx = preprocessing.unify_layers(arrays, expected)
+        row_4 = Y[Y_idx.index(3)]
+        assert row_4[50] == 400
+        assert row_4.sum() == 400
 
     def test_missing_section_is_zero_filled(self, config):
         """An absent section must not raise; it contributes zeros."""

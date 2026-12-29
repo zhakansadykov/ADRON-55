@@ -7,11 +7,15 @@ logger = logging.getLogger(__name__)
 
 
 def prepare_array(arr, target_len):
-    """Truncate the array at the first -1 marker."""
+    """Return the section as floats, with the -1 markers read as empty channels.
+
+    The raw format writes -1 for a channel that gave no reading. Twelve channels
+    carry it in every event, most of them in the middle of a section, and any
+    channel may carry it occasionally. It does not mark the end of the data: the
+    channels after it hold signal and must keep their index.
+    """
     arr = np.array(arr, dtype=np.float64)
-    neg1_idx = np.where(arr == -1)[0]
-    if len(neg1_idx) > 0:
-        arr = arr[:neg1_idx[0]]
+    arr[arr < 0] = 0.0
     # Padding is applied later, in combine_overlap
     return arr
 

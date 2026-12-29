@@ -2,6 +2,25 @@
 
 All notable changes to the ADRON-55 reprocessing pipeline.
 
+## Unreleased
+
+Work in progress on the branch `v1.2-dev`. It corrects how the raw files are read
+and how runs and events are selected; the corrections are added one at a time and
+are still being checked. The event counts, the alignment offsets and the per-plane
+response of 1.1.0 change with them; the new values will come with the next
+release. To reproduce the paper, use the tag `v1.1.0`.
+
+### Corrected
+
+- **Channels after a −1 marker.** −1 marks a channel without a reading, not the
+  end of a section. Version 1.1.0 cut the section at the first one and lost the
+  channels after it: 137 live channels of the 864 in the hadron block.
+
+### Not yet re-derived
+
+- The alignment offsets in `config/settings.yaml.example` and the per-plane
+  response are still those of 1.1.0.
+
 ## 1.1.0 — 2026-09-12
 
 Released with the revised manuscript *An Open Reprocessing Pipeline and
