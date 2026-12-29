@@ -19,8 +19,9 @@
 #   * `sections` are the raw readout sections of the plane, in the order they
 #     are stored in the event record. Parallel sections of one plane OVERLAP:
 #     they cover the same transverse positions at different depths and are
-#     assembled by summing them index by index — never reversed, never
-#     truncated to the shortest. See preprocessing.combine_overlap.
+#     assembled by summing them index by index, never truncated to the
+#     shortest. right_g and back_g are read out in the direction opposite to
+#     left_g and front_g and are reversed first. See preprocessing.unify_layers.
 #   * `channels` is the nominal channel count of the plane after assembly.
 # ============================================================================
 

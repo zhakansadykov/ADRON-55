@@ -103,9 +103,11 @@ from the direction fit**; tracking uses only the six hadron-block planes.
 > **Critical detail — overlapping sections.** Each row is read out as two
 > (gamma) or three (hadron X) sections that *overlap* in the transverse
 > coordinate rather than tile it. They are therefore summed channel by channel
-> with aligned indices — not concatenated, not reversed, and not truncated to
-> the shortest section. Getting this wrong folds or collapses the position
-> measurement and biases every downstream result.
+> with aligned indices — not concatenated and not truncated to the shortest
+> section. The gamma sections `right_g` and `back_g` are read out in the direction
+> opposite to `left_g` and `front_g` and are reversed before the sum. Getting this
+> wrong folds or collapses the position measurement and biases every downstream
+> result.
 
 ---
 

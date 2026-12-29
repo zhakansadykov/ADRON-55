@@ -18,6 +18,10 @@ release. To reproduce the paper, use the tag `v1.1.0`.
 - **The word `None`.** 35 runs write `None` where the others write −1. Version
   1.1.0 dropped such sections, and these runs were listed as having an inactive
   DAQ branch.
+- **Direction of `right_g` and `back_g`.** They are read out in the direction
+  opposite to `left_g` and `front_g`: the signal centres of the paired sections
+  are anticorrelated, r ≈ −0.9. They are now reversed before the sum. Only planes
+  1 and 2 are affected; they do not enter the direction fit.
 
 ### Not yet re-derived
 

@@ -61,7 +61,7 @@ class TestPadToExpected:
 
 
 class TestCombineOverlap:
-    """Sections overlap: they are summed by index, never reversed or truncated."""
+    """Sections overlap: they are summed by index, never truncated."""
 
     def test_sums_by_index(self):
         result = preprocessing.combine_overlap([[1, 2, 3], [10, 20, 30]], 3)
@@ -99,15 +99,27 @@ class TestUnifyLayers:
         for layer, idx in zip(X + Y, X_idx + Y_idx):
             assert len(layer) == expected[f'row_{idx + 1}']
 
-    def test_basic_stitching(self, config):
-        """Two parallel gamma sections are summed channel by channel."""
+    def test_gamma_sections_are_mirrored(self, config):
+        """right_g and back_g are read out in the opposite direction to left_g and front_g."""
         expected = config['geometry']['expected_channels']
-        arrays = _empty_event(left_g=[1, 2, 3, 4, 5, -1],
-                              right_g=[10, 20, 30, 40, 50, -1])
-        X, _, _, _ = preprocessing.unify_layers(arrays, expected)
-        row_1 = X[3]                       # plane 1 is the last entry, bottom to top
-        assert list(row_1[:5]) == [11, 22, 33, 44, 55]
-        assert row_1[5:].sum() == 0
+        left, right = [0] * 50, [0] * 50
+        left[10], right[39] = 100, 200     # one shower seen by both sections
+        front, back = [0] * 69, [0] * 69
+        front[5], back[63] = 300, 400
+        arrays = _empty_event(left_g=left, right_g=right, front_g=front, back_g=back)
+        X, _, Y, _ = preprocessing.unify_layers(arrays, expected)
+        assert X[3][10] == 300 and X[3].sum() == 300
+        assert Y[3][5] == 700 and Y[3].sum() == 700
+
+    def test_hadron_sections_are_not_mirrored(self, config):
+        """Hadron sections of one plane are summed channel by channel."""
+        expected = config['geometry']['expected_channels']
+        left, middle, right = [0] * 48, [0] * 48, [0] * 48
+        left[7], middle[7], right[7] = 10, 20, 30
+        arrays = _empty_event(left_1=left, middle_1=middle, right_1=right)
+        X, X_idx, _, _ = preprocessing.unify_layers(arrays, expected)
+        row_3 = X[X_idx.index(2)]
+        assert row_3[7] == 60 and row_3.sum() == 60
 
     def test_signal_after_a_dead_channel_keeps_its_position(self, config):
         """front_1 has a dead channel at 35; the signal at 50 must stay at 50."""
