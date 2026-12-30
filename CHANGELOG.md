@@ -12,6 +12,10 @@ release. To reproduce the paper, use the tag `v1.1.0`.
 
 ### Corrected
 
+- **Description of the sections.** The hadron-block sections of a plane stand end
+  to end along the chambers, not at different depths. The text is corrected in the
+  README, the detector description and the docstrings; the sum itself and the
+  results do not change.
 - **Channels after a −1 marker.** −1 marks a channel without a reading, not the
   end of a section. Version 1.1.0 cut the section at the first one and lost the
   channels after it: 137 live channels of the 864 in the hadron block.

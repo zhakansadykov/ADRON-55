@@ -23,7 +23,7 @@ A large fraction of recorded triggers are electronic noise, empty events,
 electromagnetic flashes, or saturated readouts. The pipeline provides a
 transparent cascade that:
 
-1. **assembles** the overlapping readout sections of each chamber row into a
+1. **assembles** the readout sections of each chamber row into a
    single position profile;
 2. **filters and flags** pathological events (veto conditions) and bad
    data-taking runs (good-run selection);
@@ -34,7 +34,7 @@ transparent cascade that:
 The methodological core of the work is three data-driven procedures that proved
 necessary for unbiased results:
 
-- correct assembly of overlapping (not tiled) chamber sections;
+- correct assembly of the chamber sections, which share one transverse coordinate;
 - a channel-to-position calibration with a track-based per-plane alignment;
 - an automatic good-run selection that removes runs with inactive readout
   cameras, duplicated files, and misfiled seasons.
@@ -100,14 +100,16 @@ lead target and a 2.2 m air gap. Because multiple scattering and secondary
 production in the lead break the trajectory, **the gamma planes are excluded
 from the direction fit**; tracking uses only the six hadron-block planes.
 
-> **Critical detail — overlapping sections.** Each row is read out as two
-> (gamma) or three (hadron X) sections that *overlap* in the transverse
-> coordinate rather than tile it. They are therefore summed channel by channel
-> with aligned indices — not concatenated and not truncated to the shortest
-> section. The gamma sections `right_g` and `back_g` are read out in the direction
-> opposite to `left_g` and `front_g` and are reversed before the sum. Getting this
-> wrong folds or collapses the position measurement and biases every downstream
-> result.
+> **Critical detail — sections of one row.** Each row is read out as two or three
+> sections. In the hadron block they stand end to end along the chambers, 3 m
+> each, so they *share* the transverse coordinate rather than tile it, and the
+> section that fired gives the coarse position in the other projection. In the
+> gamma block both sections see the same shower. The sections are summed channel
+> by channel with aligned indices — not concatenated and not truncated to the
+> shortest section. The gamma sections `right_g` and `back_g` are read out in the
+> direction opposite to `left_g` and `front_g` and are reversed before the sum.
+> Getting this wrong folds or collapses the position measurement and biases every
+> downstream result.
 
 ---
 

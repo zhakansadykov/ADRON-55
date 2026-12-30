@@ -38,7 +38,7 @@ def combine_overlap(cameras_data, expected_len):
     them round before calling this function. Each section is padded with zeros,
     or truncated, to expected_len; it is never truncated to the length of the
     shortest section.
-    A particle crosses one section at a given depth, so at each transverse
+    A particle crosses one hadron-block section of a plane, so at each transverse
     position usually only one term is non-zero.
     """
     total = np.zeros(expected_len, dtype=np.float64)
@@ -50,12 +50,14 @@ def combine_overlap(cameras_data, expected_len):
 def unify_layers(arrays_dict, expected_channels, detector: Detector = None):
     """Assemble the raw sections into the X and Y planes (index-aligned overlap).
 
-    The parallel sections of a plane sit at different depths but cover the same
-    transverse positions (see the detector channel map). Assembly is therefore a
-    sum of the sections aligned by array index, WITHOUT truncation to the
-    shortest one. Only right_g and back_g are reversed first: they are read out
-    in the direction opposite to left_g and front_g. Absent sections contribute
-    zeros.
+    In the hadron block the sections of a plane stand end to end along the
+    chambers, 3 m each, so channel i lies at the same transverse position in all
+    of them. The section that fired gives the coarse position of the particle in
+    the other projection. In the gamma block both sections of a plane see the
+    same shower. Assembly is therefore a sum of the sections aligned by array
+    index, WITHOUT truncation to the shortest one. Only right_g and back_g are
+    reversed first: they are read out in the direction opposite to left_g and
+    front_g. Absent sections contribute zeros.
 
     Which sections make up which plane, and which projection each plane
     measures, comes from the detector description rather than from this
